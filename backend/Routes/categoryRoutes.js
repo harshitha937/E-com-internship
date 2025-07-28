@@ -4,10 +4,11 @@ const { createCategory,updateCategory ,removeCategory,listCategory,readCategory}
 const { authenticate, authorizeAdmin } = require('../middlewares/authMiddleware.js');
 
 router.route("/").post(authenticate,  createCategory);
-router.route("/categoryid").put(authenticate,authorizeAdmin,updateCategory);
+router.route("/update/:categoryId").put(authenticate,authorizeAdmin,updateCategory);
 router
-  .route("/:categoryId")
+  .route("/delete/:categoryId")
   .delete(authenticate, authorizeAdmin, removeCategory);
 router.route("/categories").get(listCategory);
 router.route("/:id").get(readCategory);
+
 module.exports = router;

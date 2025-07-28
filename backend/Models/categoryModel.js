@@ -9,7 +9,6 @@ const categorySchema = new mongoose.Schema({
     unique: true,
   },
 });
+module.exports = mongoose.models.Category || mongoose.model("Category", categorySchema);
 
-const Category =mongoose.model("Category",categorySchema);
 
-module.exports = Category;

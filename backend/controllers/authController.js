@@ -1,14 +1,14 @@
 const User = require('../Models/userModel.js');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
-const nodemailer = require('nodemailer');
-const sendEmail = require('../utils/sendEmail');
 const dns = require('dns');
+const sendEmail = require('../utils/sendEmail');
+const generateToken = require('../utils/createToken.js');
 require('dotenv').config();
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
-// Helper: Validate email domain (MX record)
+// 🔍 Validate email domain with MX record
 async function isEmailDomainValid(email) {
   const domain = email.split('@')[1];
   return new Promise((resolve) => {
@@ -18,23 +18,23 @@ async function isEmailDomainValid(email) {
   });
 }
 
-// Send email verification
+// ✅ Send verification email
 async function sendVerificationEmail(user) {
   const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '1h' });
-const verificationLink = `https://techkshatriyas.com/auth/verifyEmail?token=${token}`;
+  const verificationLink = `https://yourdomain.com/auth/verifyEmail?token=${token}`;
 
   const html = `
     <p>Hi ${user.username},</p>
-    <p>Please verify your email by clicking the link below:</p>
+    <p>Please verify your email by clicking below:</p>
     <a href="${verificationLink}">${verificationLink}</a>
   `;
 
   await sendEmail(user.email, 'Verify your email', html);
 }
 
-// Register user
+// ✅ Register new user (public)
 async function registerUser(req, res) {
-  const { username, email, password, isAdmin } = req.body;
+  const { username, email, password } = req.body;
 
   if (!username || !email || !password) {
     return res.status(400).json({ message: 'Please fill all inputs.' });
@@ -50,36 +50,29 @@ async function registerUser(req, res) {
     return res.status(400).json({ message: 'User already exists.' });
   }
 
-  const salt = await bcrypt.genSalt(10);
-  const hashedPassword = await bcrypt.hash(password, salt);
+  const hashedPassword = await bcrypt.hash(password, 10);
 
   const newUser = new User({
     username,
     email,
     password: hashedPassword,
-    isAdmin: Boolean(isAdmin),
+    role: 'user',         // ✅ always 'user'
     isVerified: false,
   });
 
-  try {
-    await newUser.save();
-    await sendVerificationEmail(newUser);
+  await newUser.save();
+  await sendVerificationEmail(newUser);
 
-    res.status(201).json({
-      _id: newUser._id,
-      username: newUser.username,
-      email: newUser.email,
-      isAdmin: newUser.isAdmin,
-      message: 'Registration successful. Verification email sent.',
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).send('Invalid user data.');
-  }
+  res.status(201).json({
+    _id: newUser._id,
+    username: newUser.username,
+    email: newUser.email,
+    role: newUser.role,
+    message: 'Registration successful. Verification email sent.',
+  });
 }
 
-// Email verification handler
-// Email verification handler
+// ✅ Verify email
 async function verifyEmail(req, res) {
   const token = req.query.token;
 
@@ -93,54 +86,40 @@ async function verifyEmail(req, res) {
     user.isVerified = true;
     await user.save();
 
-   
     res.redirect('http://localhost:3001/');
   } catch (err) {
-    // You can redirect with error message if needed
     res.status(400).send('Invalid or expired token');
   }
 }
 
-
-// Login
+// ✅ Login
 async function loginUser(req, res) {
   const { email, password } = req.body;
-  const existingUser = await User.findOne({ email });
 
-  if (!existingUser) {
-    return res.status(401).json({ message: 'Invalid email or password.' });
-  }
+  const user = await User.findOne({ email });
+  if (!user) return res.status(401).json({ message: 'Invalid credentials.' });
 
-  if (!existingUser.isVerified) {
-    await sendVerificationEmail(existingUser);
-    return res.status(401).json({
-      message: 'Please verify your email. A new verification link has been sent to your email.',
-    });
-  }
+  const passwordValid = await bcrypt.compare(password, user.password);
+  if (!passwordValid) return res.status(401).json({ message: 'Invalid credentials.' });
 
-  const passwordValid = await bcrypt.compare(password, existingUser.password);
-  if (!passwordValid) {
-    return res.status(401).json({ message: 'Invalid email or password.' });
-  }
+  generateToken(res, user._id, user.role);
 
-  createToken(res, existingUser._id);
-
+  // Optional: Send login notification email
   const html = `
-    <p>Hello ${existingUser.username},</p>
-    <p>You have <strong>successfully logged in</strong> to your account.</p>
-    <p>If this wasn't you, please reset your password immediately.</p>
+    <p>Hello ${user.username},</p>
+    <p>You have successfully logged in.</p>
   `;
-  await sendEmail(existingUser.email, 'Login Successful - MyApp', html);
+  await sendEmail(user.email, 'Login Successful', html);
 
   res.status(200).json({
-    _id: existingUser._id,
-    username: existingUser.username,
-    email: existingUser.email,
-    isAdmin: existingUser.isAdmin,
+    _id: user._id,
+    username: user.username,
+    email: user.email,
+    role: user.role,
   });
 }
 
-// Logout
+// ✅ Logout
 async function logoutCurrentUser(req, res) {
   res.cookie('jwt', '', {
     httpOnly: true,
@@ -149,164 +128,164 @@ async function logoutCurrentUser(req, res) {
   res.status(200).json({ message: 'Logged out successfully' });
 }
 
-// Get all users (admin only)
+// ✅ Get all users (admin only)
 async function getAllUsers(req, res) {
-  const users = await User.find({}).select('-password');
+  const users = await User.find().select('-password');
   res.json(users);
 }
 
-// Get current user profile
+// ✅ Get current profile
 async function getCurrentUserProfile(req, res) {
   const user = await User.findById(req.user._id);
+  if (!user) return res.status(404).json({ message: 'User not found' });
 
-  if (user) {
-    res.json({
-      _id: user._id,
-      username: user.username,
-      email: user.email,
-      isAdmin: user.isAdmin,
-    });
-  } else {
-    res.status(404).json({ message: 'User not found.' });
-  }
+  res.json({
+    _id: user._id,
+    username: user.username,
+    email: user.email,
+    role: user.role,
+  });
 }
 
-// Update current user profile
+// ✅ Update current profile
 async function updateCurrentUserProfile(req, res) {
   const user = await User.findById(req.user._id);
+  if (!user) return res.status(404).json({ message: 'User not found' });
 
-  if (user) {
-    user.username = req.body.username || user.username;
-    user.email = req.body.email || user.email;
+  user.username = req.body.username || user.username;
+  user.email = req.body.email || user.email;
 
-    if (req.body.password) {
-      const salt = await bcrypt.genSalt(10);
-      user.password = await bcrypt.hash(req.body.password, salt);
-    }
-
-    const updatedUser = await user.save();
-
-    res.json({
-      _id: updatedUser._id,
-      username: updatedUser.username,
-      email: updatedUser.email,
-      isAdmin: updatedUser.isAdmin,
-    });
-  } else {
-    res.status(404).json({ message: 'User not found' });
+  if (req.body.password) {
+    user.password = await bcrypt.hash(req.body.password, 10);
   }
+
+  const updatedUser = await user.save();
+
+  res.json({
+    _id: updatedUser._id,
+    username: updatedUser.username,
+    email: updatedUser.email,
+    role: updatedUser.role,
+  });
 }
 
-// Admin delete user
+// ✅ Admin: delete user
 async function deleteUserById(req, res) {
   const user = await User.findById(req.params.id);
+  if (!user) return res.status(404).json({ message: 'User not found' });
 
-  if (!user) {
-    return res.status(404).json({ message: 'User not found' });
-  }
-
-  if (user.isAdmin) {
-    return res.status(400).json({ message: 'Cannot delete admin user' });
+  if (user.role === 'admin') {
+    return res.status(400).json({ message: 'Cannot delete admin user.' });
   }
 
   await User.deleteOne({ _id: user._id });
   res.json({ message: 'User removed' });
 }
 
-// Admin get single user
+// ✅ Admin: get user by id
 async function getUserById(req, res) {
   const user = await User.findById(req.params.id).select('-password');
+  if (!user) return res.status(404).json({ message: 'User not found' });
 
-  if (user) {
-    res.json(user);
-  } else {
-    res.status(404).json({ message: 'User not found' });
-  }
+  res.json(user);
 }
 
-// Admin update user
+// ✅ Admin: update user
 async function updateUserById(req, res) {
   const user = await User.findById(req.params.id);
+  if (!user) return res.status(404).json({ message: 'User not found' });
 
-  if (user) {
-    user.username = req.body.username || user.username;
-    user.email = req.body.email || user.email;
-    user.isAdmin = Boolean(req.body.isAdmin);
+  user.username = req.body.username || user.username;
+  user.email = req.body.email || user.email;
+  user.role = req.body.role || user.role;
 
-    const updatedUser = await user.save();
+  const updatedUser = await user.save();
 
-    res.json({
-      _id: updatedUser._id,
-      username: updatedUser.username,
-      email: updatedUser.email,
-      isAdmin: updatedUser.isAdmin,
-    });
-  } else {
-    res.status(404).json({ message: 'User not found' });
-  }
+  res.json({
+    _id: updatedUser._id,
+    username: updatedUser.username,
+    email: updatedUser.email,
+    role: updatedUser.role,
+  });
 }
 
-// Forgot Password - Send Reset Email
+// ✅ Forgot password
 async function forgotPassword(req, res) {
   const { email } = req.body;
-
-  if (!email) {
-    return res.status(400).json({ message: 'Please provide an email address.' });
-  }
+  if (!email) return res.status(400).json({ message: 'Email required.' });
 
   const user = await User.findOne({ email });
-  if (!user) {
-    return res.status(404).json({ message: 'User with this email does not exist.' });
-  }
+  if (!user) return res.status(404).json({ message: 'No user found.' });
 
   const resetToken = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '15m' });
   const resetLink = `http://localhost:3000/resetpassword?token=${resetToken}`;
 
   const html = `
     <p>Hi ${user.username},</p>
-    <p>You requested to reset your password. Click the link below to proceed:</p>
+    <p>Reset your password:</p>
     <a href="${resetLink}">${resetLink}</a>
-    <p>This link is valid for 15 minutes.</p>
+    <p>Link expires in 15 minutes.</p>
   `;
 
-  try {
-    await sendEmail(user.email, 'Password Reset Request', html);
-    res.status(200).json({ message: 'Reset link sent to your email.' });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ message: 'Failed to send reset email.' });
-  }
+  await sendEmail(user.email, 'Password Reset', html);
+  res.status(200).json({ message: 'Reset link sent.' });
 }
 
-// Reset Password - Update the password
+// ✅ Reset password
 async function resetPassword(req, res) {
   const { token } = req.query;
   const { newPassword } = req.body;
 
-  if (!token) {
-    return res.status(400).json({ message: 'Token is required.' });
-  }
-
+  if (!token) return res.status(400).json({ message: 'Token required.' });
   if (!newPassword || newPassword.length < 6) {
-    return res.status(400).json({ message: 'Password must be at least 6 characters long.' });
+    return res.status(400).json({ message: 'Password too short.' });
   }
 
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
     const user = await User.findById(decoded.userId);
+    if (!user) return res.status(404).json({ message: 'User not found.' });
 
-    if (!user) {
-      return res.status(404).json({ message: 'User not found.' });
-    }
-
-    const salt = await bcrypt.genSalt(10);
-    user.password = await bcrypt.hash(newPassword, salt);
+    user.password = await bcrypt.hash(newPassword, 10);
     await user.save();
 
-    res.status(200).json({ message: 'Password reset successful. You can now log in.' });
+    res.status(200).json({ message: 'Password reset successful.' });
   } catch (err) {
     res.status(400).json({ message: 'Invalid or expired token.' });
   }
+}
+
+// ✅ Admin: register shopkeeper or delivery
+async function registerRoleUser(req, res) {
+  const { username, email, password, role } = req.body;
+
+  if (!['shopkeeper', 'delivery'].includes(role)) {
+    return res.status(400).json({ message: 'Invalid role.' });
+  }
+
+  const existingUser = await User.findOne({ email });
+  if (existingUser) {
+    return res.status(400).json({ message: 'User already exists.' });
+  }
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  const newUser = new User({
+    username,
+    email,
+    password: hashedPassword,
+    role,
+    isVerified: true, // ✅ Auto-verified if admin created
+  });
+
+  await newUser.save();
+
+  res.status(201).json({
+    _id: newUser._id,
+    username: newUser.username,
+    email: newUser.email,
+    role: newUser.role,
+  });
 }
 
 module.exports = {
@@ -322,4 +301,5 @@ module.exports = {
   updateUserById,
   forgotPassword,
   resetPassword,
+  registerRoleUser,
 };

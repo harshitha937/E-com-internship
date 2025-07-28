@@ -1,4 +1,4 @@
-const mangoose =require("mongoose");
+const mongoose =require("mongoose");
 const{ObjectId} = mongoose.Schema;
 
 
@@ -18,8 +18,8 @@ const reviewSchema = mongoose.Schema(
 
 const productSchema = mongoose.Schema(
   {
-    name: { type: String, required: true },
-    image: { type: String, required: true },
+    name: { type: String, required: true, unique: true },
+    image: { type: String, required:true},
     brand: { type: String, required: true },
     quantity: { type: Number, required: true },
     category: { type: ObjectId, ref: "Category", required: true },
@@ -29,9 +29,23 @@ const productSchema = mongoose.Schema(
     numReviews: { type: Number, required: true, default: 0 },
     price: { type: Number, required: true, default: 0 },
     countInStock: { type: Number, required: true, default: 0 },
+    createdBy: {
+  type: mongoose.Schema.Types.ObjectId,
+  ref: "User",
+ 
+},
+
   },
   { timestamps: true }
 );
+productSchema.pre('save', async function(next) {
+  const User = require('./userModel');
+  const user = await User.findById(this.createdBy);
+  if (!user || !['admin', 'shopkeeper'].includes(user.role)) {
+    return next(new Error("createdBy must be admin or shopkeeper"));
+  }
+  next();
+});
 
  const Product = mongoose.model("Product",productSchema);
- model.exports =Product;
+ module.exports =Product;

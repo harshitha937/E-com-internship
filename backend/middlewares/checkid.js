@@ -1,7 +1,5 @@
-const isValidObjectId = require('mongoose');
+const {isValidObjectId} = require('mongoose');
 
-
-import { isValidObjectId } from "mongoose";
 
 function checkId(req, res, next) {
   if (!isValidObjectId(req.params.id)) {
@@ -11,4 +9,4 @@ function checkId(req, res, next) {
   next();
 }
 
-export default checkId;
+module.exports= checkId;

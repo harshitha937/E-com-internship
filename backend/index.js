@@ -8,9 +8,10 @@ const cookieParser = require('cookie-parser');
 const connectDB = require('./config/db.js');
 const  userRoutes = require('./Routes/authRoute.js');
 const categoryRoutes= require('./Routes/categoryRoutes.js');
-const productRoutes=require('./Routes/productRoute.js');
-
-
+const productRoutes=require('./Routes/productRoutes.js');
+const Category = require("./Models/categoryModel.js");
+const orderRoutes = require('./Routes/orderRoutes.js');
+const  uploadRoutes= require('./Routes/uploadRoutes.js')
 
 require('dotenv').config();
 const PORT= process.env.PORT || 5000;
@@ -28,7 +29,11 @@ app.use(cookieParser());
 app.use('/auth',userRoutes);
 app.use('/category',categoryRoutes);
 app.use('/product',productRoutes);
+app.use('/orders',orderRoutes);
 
+
+
+app.use("/uploads", express.static(path.join(__dirname + "/uploads")));
  app.listen(PORT,()=>{
     console.log(`Server is listening at ${PORT}.`);
  });

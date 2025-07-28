@@ -11,7 +11,8 @@ const { registerUser,
     updateUserById,
     verifyEmail,
     forgotPassword,
-    resetPassword,} =require( '../controllers/authController.js');
+    resetPassword,
+registerRoleUser} =require( '../controllers/authController.js');
 const { authenticate,authorizeAdmin} =require('../middlewares/authMiddleware.js');
 const router = express.Router();
 
@@ -19,6 +20,9 @@ router
     .route("/")
     .post(registerUser)
     .get(authenticate,authorizeAdmin,getAllUsers);
+
+router.post("/register-role", authenticate, authorizeAdmin, registerRoleUser);
+
 
 router .post('/login',loginUser);
 

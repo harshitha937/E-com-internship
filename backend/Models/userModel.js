@@ -18,11 +18,11 @@ const userSchema = mongoose.Schema(
             required:true,
 
          },
-         isAdmin:{
-            type :Boolean,
-            required:true,
-            default:false,
-         },
+        role: {
+      type: String,
+      enum: ["user", "admin", "shopkeeper", "delivery"],
+      default: "user",
+    },
          isVerified:{
             type :Boolean,
             required:true,
