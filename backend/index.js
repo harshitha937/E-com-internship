@@ -31,9 +31,10 @@ app.use('/category',categoryRoutes);
 app.use('/product',productRoutes);
 app.use('/orders',orderRoutes);
 
-
-
-app.use("/uploads", express.static(path.join(__dirname + "/uploads")));
+app.use(
+  '/uploads',
+  express.static(path.join(__dirname, '..', 'uploads'))
+);
  app.listen(PORT,()=>{
     console.log(`Server is listening at ${PORT}.`);
  });
